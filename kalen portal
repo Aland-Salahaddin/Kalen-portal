@@ -1,0 +1,205 @@
+import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { 
+  CheckCircle2, 
+  Share2, 
+  TrendingUp, 
+  Calendar,
+  Info
+} from 'lucide-react';
+import { initializeApp } from 'firebase/app';
+import { getAuth, onAuthStateChanged, signInAnonymously, signInWithCustomToken } from 'firebase/auth';
+import { getFirestore } from 'firebase/firestore';
+
+// Firebase Configuration (Retained)
+const firebaseConfig = JSON.parse(__firebase_config);
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+export default function App() {
+  const [user, setUser] = useState(null);
+  const [gameState, setGameState] = useState('playing'); // playing, solved
+  const [startTime] = useState(Date.now());
+  const [solveTime, setSolveTime] = useState(0);
+  const [selectedOption, setSelectedOption] = useState(null);
+
+  // Starter Puzzle Data in Kurdish Sorani
+  const dailyPuzzle = {
+    id: "2023-10-27",
+    title: "ڕیزبەندی بێدەنگی",
+    premise: "لە گەلەرییەکی تەلارسازیدا، چوار بلۆکی بەردین بە ڕێژەیەکی کێشی دیاریکراو ڕیزکراون. بۆ کردنەوەی خەزێنەکە، دەبێت کێشی ونبوو لەم هاوسەنگییەدا بدۆزیتەوە.",
+    sequence: [2, 6, 12, 20, 30],
+    question: "ژمارەی داهاتوو لەم ڕیزبەندییە تەلارسازییەدا چییە؟",
+    options: [
+      { id: 'a', value: '40', label: 'چل' },
+      { id: 'b', value: '42', label: 'چل و دوو' },
+      { id: 'c', value: '44', label: 'چل و چوار' },
+      { id: 'd', value: '46', label: 'چل و شەش' }
+    ],
+    correctAnswer: 'b',
+    explanation: "ڕیزبەندییەکە بەپێی هاوکێشەی n(n+1) دەڕوات. واتە: 1*2، 2*3، 3*4، 4*5، 5*6. کەواتە ژمارەی دواتر بریتییە لە 6*7 کە دەبێتە 42."
+  };
+
+  useEffect(() => {
+    const initAuth = async () => {
+      if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+        await signInWithCustomToken(auth, __initial_auth_token);
+      } else {
+        await signInAnonymously(auth);
+      }
+    };
+    initAuth();
+    const unsubscribe = onAuthStateChanged(auth, setUser);
+    return () => unsubscribe();
+  }, []);
+
+  const handleSolve = () => {
+    if (selectedOption === dailyPuzzle.correctAnswer) {
+      setSolveTime(Math.floor((Date.now() - startTime) / 1000));
+      setGameState('solved');
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F9F9FB] text-[#1E1E20] font-sans selection:bg-[#D4C5B9]" dir="rtl">
+      {/* Header */}
+      <nav className="max-w-5xl mx-auto px-6 py-8 flex justify-between items-center">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 bg-[#1E1E20] rounded-sm flex items-center justify-center">
+            <div className="w-4 h-4 border border-white rotate-45" />
+          </div>
+          <h1 className="text-lg font-bold tracking-tight">کەلێن</h1>
+        </div>
+        <div className="flex items-center gap-6 text-[12px] font-medium text-[#1E1E20]/60">
+          <div className="flex items-center gap-2">
+            <Calendar size={14} />
+            <span>٢٧ی تشرینی یەکەم</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <TrendingUp size={14} />
+            <span>بەردەوامی: ٠</span>
+          </div>
+        </div>
+      </nav>
+
+      {/* Main Container */}
+      <main className="max-w-5xl mx-auto px-6 pt-12 pb-24 flex justify-center">
+        <AnimatePresence mode="wait">
+          {gameState === 'playing' && (
+            <motion.div
+              key="portal-playing"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+              className="w-full max-w-2xl bg-white border border-[#1E1E20]/5 shadow-[0_20px_50px_rgba(0,0,0,0.02)] p-10 md:p-16 relative"
+            >
+              <div className="relative z-10">
+                <div className="mb-12">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#D4C5B9] mb-4 block">تێڕامانی لۆژیکی</span>
+                  <h2 className="text-3xl font-bold mb-6 text-[#1E1E20]">{dailyPuzzle.title}</h2>
+                  <p className="text-[#1E1E20]/70 leading-loose font-light text-lg">
+                    {dailyPuzzle.premise}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 mb-12">
+                  {dailyPuzzle.options.map((opt) => (
+                    <button
+                      key={opt.id}
+                      onClick={() => setSelectedOption(opt.id)}
+                      className={`group flex items-center justify-between p-6 border transition-all duration-500 ${
+                        selectedOption === opt.id 
+                        ? 'border-[#1E1E20] bg-[#1E1E20] text-white' 
+                        : 'border-[#1E1E20]/10 hover:border-[#1E1E20]/30 bg-transparent'
+                      }`}
+                    >
+                      <span className="text-md">{opt.label}</span>
+                      <div className={`w-2 h-2 rounded-full transition-colors ${selectedOption === opt.id ? 'bg-[#D4C5B9]' : 'bg-[#1E1E20]/20'}`} />
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  disabled={!selectedOption}
+                  onClick={handleSolve}
+                  className={`w-full py-6 text-sm font-bold transition-all duration-700 ${
+                    selectedOption 
+                    ? 'bg-[#D4C5B9] text-[#1E1E20] cursor-pointer' 
+                    : 'bg-[#F9F9FB] text-[#1E1E20]/20 cursor-not-allowed'
+                  }`}
+                >
+                  پێشکەشکردنی وەڵام
+                </button>
+              </div>
+            </motion.div>
+          )}
+
+          {gameState === 'solved' && (
+            <motion.div
+              key="portal-solved"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="w-full max-w-2xl bg-white border-t-4 border-t-[#D4C5B9] border border-[#1E1E20]/5 p-12 md:p-16 text-center"
+            >
+              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-[#D4C5B9]/10 text-[#D4C5B9] mb-8">
+                <CheckCircle2 size={32} />
+              </div>
+              
+              <h2 className="text-3xl font-bold mb-4 text-[#1E1E20]">هاوسەنگی مێشک بەدیهات</h2>
+              <p className="text-[#1E1E20]/60 mb-12 leading-relaxed">
+                تۆ ئەم مەتەڵەت لە ماوەی <span className="font-bold text-[#1E1E20]">{solveTime} چرکەدا</span> شیکار کرد.
+              </p>
+
+              <div className="grid grid-cols-3 gap-4 mb-12 border-y border-[#1E1E20]/5 py-10">
+                <div>
+                  <span className="block text-[10px] text-[#1E1E20]/40 mb-2">سەرکەوتنی گشتی</span>
+                  <span className="text-xl font-light">٤٢٪</span>
+                </div>
+                <div>
+                  <span className="block text-[10px] text-[#1E1E20]/40 mb-2">تێکڕای کات</span>
+                  <span className="text-xl font-light">٠١:٤٢</span>
+                </div>
+                <div>
+                  <span className="block text-[10px] text-[#1E1E20]/40 mb-2">ئاست</span>
+                  <span className="text-xl font-light">ناوەند</span>
+                </div>
+              </div>
+
+              <div className="bg-[#F9F9FB] p-8 text-right mb-12 border-r-2 border-[#D4C5B9]">
+                <div className="flex items-center gap-2 mb-3 text-[#D4C5B9]">
+                  <Info size={16} />
+                  <span className="text-[10px] font-bold uppercase tracking-widest">ڕوونکردنەوە</span>
+                </div>
+                <p className="text-sm leading-relaxed text-[#1E1E20]/70 italic">
+                  "{dailyPuzzle.explanation}"
+                </p>
+              </div>
+
+              <div className="flex flex-col md:flex-row gap-4">
+                <button className="flex-1 py-4 border border-[#1E1E20] text-sm font-bold hover:bg-[#1E1E20] hover:text-white transition-all flex items-center justify-center gap-3">
+                  <Share2 size={16} /> بڵاوکردنەوەی ئەنجام
+                </button>
+                <button 
+                  onClick={() => setGameState('playing')}
+                  className="flex-1 py-4 bg-[#1E1E20] text-white text-sm font-bold hover:bg-[#1E1E20]/90 transition-all"
+                >
+                  بگەڕێوە بەیانی
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </main>
+
+      <footer className="fixed bottom-8 left-0 right-0 flex justify-center pointer-events-none">
+        <div className="px-6 py-2 border border-[#1E1E20]/5 bg-[#F9F9FB]/80 backdrop-blur-md rounded-full pointer-events-auto">
+          <p className="text-[10px] text-[#1E1E20]/30 font-medium">
+            بەرهەمی گرووپی کەلێن &copy; ٢٠٢٦
+          </p>
+        </div>
+      </footer>
+    </div>
+  );
+}
